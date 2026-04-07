@@ -1,0 +1,53 @@
+#!/bin/bash
+
+# Configuración
+DIRECTORIO="$HOME/storage/shared/Music/DownloadMusic"
+EXTENSIONES="mp3,flac,wav,ogg,m4a"
+
+mkdir -p $HOME/storage/shared/Music/DownloadMusic
+pkg install mpv -y
+
+# Colores para el estilo
+CYAN='\033[0;36m'
+VERDE='\033[0;32m'
+NC='\033[0m' # No Color
+
+clear
+echo -e "${CYAN}========================================"
+echo -e "   TERMUX AUDIO ENGINE - TERMINAL v1.0"
+echo -e "========================================${NC}"
+
+# Verificar si el directorio existe
+if [ ! -d "$DIRECTORIO" ]; then
+    echo "Error: La carpeta $DIRECTORIO no existe."
+    exit 1
+fi
+
+echo -e "\n${VERDE}¿Qué quieres hacer?${NC}"
+echo "1) Elegir una canción específica (Fuzzy Search)"
+echo "2) Reproducir TODA la carpeta (Modo Playlist)"
+echo "3) Reproducción Aleatoria (Shuffle)"
+read -p "Opción: " OPCION
+
+case $OPCION in
+    1)
+        # Escanea archivos y usa FZF para elegir uno
+        CANCION=$(find "$DIRECTORIO" -type f | grep -E "\.($(echo $EXTENSIONES | tr ',' '|'))$" | fzf --height 40% --layout=reverse --border --header="Usa las flechas o escribe para buscar:")
+        
+        if [ -n "$CANCION" ]; then
+            echo -e "Reproduciendo: ${CYAN}$(basename "$CANCION")${NC}"
+            mpv --no-video "$CANCION"
+        fi
+        ;;
+    2)
+        echo -e "${VERDE}Iniciando Playlist completa...${NC}"
+        mpv --no-video --playlist-start=0 "$DIRECTORIO"
+        ;;
+    3)
+        echo -e "${VERDE}Modo Aleatorio Activado...${NC}"
+        mpv --no-video --shuffle "$DIRECTORIO"
+        ;;
+    *)
+        echo "Opción no válida."
+        ;;
+esac
