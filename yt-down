@@ -1,0 +1,90 @@
+#!/bin/bash
+
+# --- Función para instalar en Termux desde GitHub y auto-actualizar ---
+preparar_yt_dlp() {
+    # 1. Definir la ruta correcta en Termux
+    BIN_PATH="$PREFIX/bin/yt-dlp"
+
+    # 2. Si no existe el binario en la ruta de Termux, lo descargamos
+    if [ ! -f "$BIN_PATH" ]; then
+        echo "Instalando versión oficial de GitHub en tu Android..."
+        curl -L https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp -o "$BIN_PATH"
+        chmod a+rx "$BIN_PATH"
+    fi
+
+    # 3. Intentar actualizar en cada ejecución (sin sudo)
+    echo "Buscando actualizaciones de yt-dlp..."
+    yt-dlp -U
+}
+
+# --- Bucle principal ---
+while true; do
+    clear
+    preparar_yt_dlp
+
+    echo "=========================================="
+    echo "      YT Downloader Terminal        "
+    echo "         V1.2 - Termux        "
+    echo "=========================================="
+    echo "1) Video (mp4)"
+    echo "2) Audio (mp3)"
+    read -p "Selecciona formato (1 o 2): " TIPO_OPC
+    
+    if [ "$TIPO_OPC" == "1" ]; then
+        MODO="Video (mp4)"
+    else
+        MODO="Audio (mp3)"
+    fi
+    
+    echo -e "\n>>> MODO: $MODO <<<"
+    echo "------------------------------------------"
+    echo "1) Buscar por Texto (Top 3)"
+    echo "2) Pegar URL directa"
+    read -p "Selecciona método (1 o 2): " METODO
+
+    if [ "$METODO" == "1" ]; then
+        read -p "Escribe tu búsqueda: " BUSQUEDA
+        echo "Buscando en YouTube..."
+        
+        mapfile -t TITULOS < <(yt-dlp "ytsearch3:$BUSQUEDA" --get-title --quiet --no-warnings)
+        mapfile -t IDS < <(yt-dlp "ytsearch3:$BUSQUEDA" --get-id --quiet --no-warnings)
+        
+        if [ ${#IDS[@]} -eq 0 ]; then
+            echo "No se encontraron resultados."
+            read -p "Presiona Enter para reintentar..."
+            continue
+        fi
+
+        echo "------------------------------------------"
+        for i in "${!TITULOS[@]}"; do
+            echo "$((i+1))) ${TITULOS[$i]}"
+        done
+        echo "------------------------------------------"
+        read -p "Elige una opción (1-3): " ELEGIDO
+
+        INDEX=$((ELEGIDO-1))
+        URL="https://www.youtube.com/watch?v=${IDS[$INDEX]}"
+    else
+        read -p "Pega la URL de YouTube: " URL
+    fi
+
+    echo -e "\nDescargando en la memoria del dispositivo..."
+    if [ "$TIPO_OPC" == "1" ]; then
+        NOMBRE_ARCHIVO=$(yt-dlp -f "bv*[ext=mp4]+ba[ext=m4a]/b[ext=mp4]" --get-filename -o "%(title)s.%(ext)s" "$URL")
+        yt-dlp -f "bv*[ext=mp4]+ba[ext=m4a]/b[ext=mp4]" --newline --progress "$URL"
+    else
+        NOMBRE_ARCHIVO=$(yt-dlp -x --audio-format mp3 --get-filename -o "%(title)s.mp3" "$URL")
+        yt-dlp -x --audio-format mp3 --newline --progress "$URL"
+    fi
+
+    echo -e "\n✅ Terminado: $NOMBRE_ARCHIVO"
+    echo "------------------------------------------"
+    echo "1) Descargar otro"
+    echo "2) Salir"
+    read -p "Opción: " FINAL
+
+    case $FINAL in
+        1) continue ;;
+        3|*) echo "¡Adiós!"; exit 0 ;;
+    esac
+done
